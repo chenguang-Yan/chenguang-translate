@@ -609,16 +609,48 @@ class SettingsWindow(QMainWindow):
 
     # ---------- 标题栏置顶 ----------
 
+    def _set_native_topmost(self, pinned: bool) -> bool:
+        """用 Win32 SetWindowPos 切换置顶，只改 Z 序，不动窗口样式。
+
+        透明无边框窗口（WA_TranslucentBackground）用 QWindow.setFlag() 改置顶时，
+        Windows 会重建 WS_EX_LAYERED 样式，窗口内容整块消失，要等下一次重绘
+        （点屏幕其他地方）才显示。SetWindowPos 不重建样式，无闪烁也不消失。
+        """
+        try:
+            import ctypes
+            from ctypes import wintypes
+            user32 = ctypes.windll.user32
+            user32.SetWindowPos.argtypes = [
+                wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int,
+                ctypes.c_int, ctypes.c_int, wintypes.UINT,
+            ]
+            user32.SetWindowPos.restype = wintypes.BOOL
+            flags = (0x0001  # SWP_NOSIZE
+                     | 0x0002  # SWP_NOMOVE
+                     | 0x0010  # SWP_NOACTIVATE
+                     | 0x0040)  # SWP_SHOWWINDOW
+            return bool(user32.SetWindowPos(
+                wintypes.HWND(int(self.winId())),
+                wintypes.HWND(-1 if pinned else -2),  # HWND_TOPMOST / NOTOPMOST
+                0, 0, 0, 0, flags))
+        except Exception:
+            return False
+
     def _on_pin_changed(self, pinned: bool):
         """标题栏图钉：立即置顶/取消置顶，并写入配置供下次打开恢复。"""
         self._pinned = bool(pinned)
-        # 不能再用 setWindowFlag() + show()：那会重建原生窗口，导致整窗闪烁，
-        # 还会重新固化布局最小尺寸。直接改 QWindow 标志即可即时生效且无闪烁。
-        handle = self.windowHandle()
-        if handle is not None:
-            handle.setFlag(Qt.WindowType.WindowStaysOnTopHint, self._pinned)
-        else:
-            self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, self._pinned)
+        if not self._set_native_topmost(self._pinned):
+            # 非 Windows 或 API 不可用时的兜底；透明窗口仍用 setFlag 可能会
+            # 整块消失，所以随后强制 show + raise 触发重绘。
+            handle = self.windowHandle()
+            if handle is not None:
+                handle.setFlag(Qt.WindowType.WindowStaysOnTopHint, self._pinned)
+                if self.isVisible():
+                    handle.show()
+                    self.raise_()
+                    self.activateWindow()
+            else:
+                self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, self._pinned)
         config.update(window_pinned=self._pinned)
 
     # ---------- 更多设置折叠 ----------
