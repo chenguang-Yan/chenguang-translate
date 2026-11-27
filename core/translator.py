@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """翻译服务封装（支持多翻译源）
 
-- 基本翻译：有道智云 / 百度翻译开放平台 / Google Cloud Translation / DeepL
+- 基本翻译：有道智云 / 百度翻译开放平台 / Google Cloud Translation
 - 单词详情（音标/词性释义/网络释义）：dict.youdao.com jsonapi（有道词典，无需凭据）
 - 发音：dictvoice 在线音频 URL
 """
@@ -20,8 +20,6 @@ VOICE_URL = "https://dict.youdao.com/dictvoice?audio={word}&type={t}"  # t=1 英
 
 BAIDU_API = "https://fanyi-api.baidu.com/api/trans/vip/translate"
 GOOGLE_API = "https://translation.googleapis.com/language/translate/v2"
-DEEPL_API_FREE = "https://api-free.deepl.com/v2/translate"
-DEEPL_API_PRO = "https://api.deepl.com/v2/translate"
 
 TIMEOUT = 8
 
@@ -30,7 +28,6 @@ SOURCES = {
     "youdao": "有道翻译",
     "baidu": "百度翻译",
     "google": "谷歌翻译",
-    "deepl": "DeepL 翻译",
 }
 
 
@@ -252,36 +249,6 @@ def translate_google(text: str, api_key: str, target: str = "zh-CN") -> str:
     return txt
 
 
-def translate_deepl(text: str, auth_key: str, free: bool = True,
-                    target_lang: str = "ZH") -> str:
-    """DeepL API（免费版 / 专业版）。"""
-    auth_key = (auth_key or "").strip()
-    if not auth_key:
-        raise TranslateError("DeepL 未配置：请填写 Authentication Key")
-    url = DEEPL_API_FREE if free else DEEPL_API_PRO
-    try:
-        r = requests.post(
-            url,
-            headers={
-                "Authorization": f"DeepL-Auth-Key {auth_key}",
-                "Content-Type": "application/json",
-            },
-            json={"text": [text], "target_lang": target_lang},
-            timeout=TIMEOUT)
-        res = r.json() if r.content else {}
-        if r.status_code >= 400:
-            raise TranslateError(f"DeepL 接口错误 {r.status_code}（{res.get('message') or '请检查密钥与套餐类型'}）")
-    except requests.RequestException as e:
-        raise TranslateError(f"网络请求失败：{e}")
-    except ValueError:
-        raise TranslateError("返回内容不是合法 JSON")
-    items = res.get("translations") or []
-    txt = items[0].get("text") if items else ""
-    if not txt:
-        raise TranslateError("翻译结果为空")
-    return txt
-
-
 # ---------------- 统一入口（按配置分发） ----------------
 
 MAX_Q_BYTES = 4800      # 有道要求单次 q 的 UTF-8 字节数 ≤ 5000，留一点余量
@@ -322,10 +289,6 @@ def translate(text: str, source: str = None, to_lang: str = None) -> str:
     if src == "google":
         return translate_google(text, cfg.get("google_apikey"),
                                 target="zh-CN" if want_zh else "en")
-    if src == "deepl":
-        return translate_deepl(text, cfg.get("deepl_authkey"),
-                               bool(cfg.get("deepl_free", True)),
-                               target_lang="ZH" if want_zh else "EN")
     return translate_text(text, to_lang=tgt)
 
 

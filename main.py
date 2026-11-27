@@ -55,7 +55,7 @@ class AppController(QObject):
             config.APP_NAME, "已启动，正在后台运行。双击托盘图标可打开设置。",
             msecs=3000)
 
-        # 启动后检测翻译源连通性，失败则在「划词翻译」右侧显示红色提示
+        # 启动后检测翻译源连通性，失败则在「翻译源」区域底部显示红色提示
         self._startup_connection_check()
 
     # ---------- 单实例 IPC：再次启动时唤起已有窗口 ----------

@@ -4,8 +4,21 @@
 不依赖外部图片资源，全部用 QPainter 绘制，任意 DPI 下都清晰。
 """
 from PyQt6.QtCore import QRectF, Qt, QTimer
-from PyQt6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
+from PyQt6.QtGui import QColor, QFont, QIcon, QPainter, QPen, QPixmap
 from PyQt6.QtWidgets import QApplication, QPushButton
+
+
+def mdl2_icon(code: str, size: int = 16, color: str = "#6b7c8d") -> QIcon:
+    """Windows Segoe MDL2 Assets 字形图标；code 传 4 位十六进制，如 'E711'。"""
+    pm = _new_pixmap(24)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    font = QFont("Segoe MDL2 Assets", size)
+    p.setFont(font)
+    p.setPen(QColor(color))
+    p.drawText(pm.rect(), Qt.AlignmentFlag.AlignCenter, chr(int(code, 16)))
+    p.end()
+    return QIcon(pm)
 
 
 def _new_pixmap(size: int) -> QPixmap:

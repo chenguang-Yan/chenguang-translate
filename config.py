@@ -16,7 +16,7 @@ MAX_CAPTURE_LEN = 2000
 
 # ============ 翻译源凭据读取 ============
 # 重要：真实凭据**不要写死进源码并提交到版本库**。有道凭据与其它翻译源一样，
-# 统一存放在程序目录下的 config.json（与被忽略的百度/谷歌/DeepL 凭据同文件），
+# 统一存放在程序目录下的 config.json（与被忽略的百度/谷歌凭据同文件），
 # 也可通过环境变量提供（优先级更高）。两者都为空时报「翻译源未配置」。
 #
 # config.json 中相关字段：
@@ -129,7 +129,9 @@ DEFAULT_CONFIG = {
     # 系统
     "autostart": False,            # 开机自启动
     "history_limit": 5,            # 查询历史显示条数
-    # 翻译源：youdao（默认引擎）/ baidu / google / deepl
+    "window_pinned": False,        # 主界面是否置顶（右上角图钉）
+    "more_settings_expanded": True,  # 「更多设置」区域是否展开
+    # 翻译源：youdao（默认引擎）/ baidu / google
     "translate_source": "youdao",
     # 有道凭据（与其它翻译源凭据一同存放在本文件）
     # 也可通过环境变量 YOUDAO_APP_KEY/YOUDAO_APP_SECRET 提供，优先级更高；
@@ -139,8 +141,6 @@ DEFAULT_CONFIG = {
     "baidu_appid": "",             # 百度翻译开放平台 APP ID
     "baidu_secret": "",            # 百度翻译开放平台 密钥
     "google_apikey": "",           # Google Cloud Translation API Key
-    "deepl_authkey": "",           # DeepL Authentication Key
-    "deepl_free": True,            # DeepL 免费版(True) / 专业版(False)
 }
 
 _lock = threading.Lock()
@@ -170,6 +170,11 @@ def _migrate(raw: dict) -> dict:
     raw.pop("english_only", None)
     if "translate_scope" in raw:
         raw["translate_scope"] = normalize_scope(raw.get("translate_scope"))
+    # DeepL 引擎已移除：清掉旧配置里的遗留字段，选中的引擎回落到默认有道
+    raw.pop("deepl_authkey", None)
+    raw.pop("deepl_free", None)
+    if str(raw.get("translate_source", "")).lower() == "deepl":
+        raw["translate_source"] = "youdao"
     return raw
 
 
